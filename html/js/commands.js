@@ -2,7 +2,13 @@ var sectionStyleDefault = "with-bars"; //from custom.css, otherwise with-bar
 var sectionStyleName    = ""; //from custom.css
 var sectionStyleLabel = "with-bars"; //from custom.css
 
-var currentColumn = -1;
+var currentColumn = 0;
+var pageIsEmpty = true;
+
+function write(html) {
+  pageIsEmpty = false;
+  return document.write(html);
+}
 
 function prepareTable(input) {
   const splitByAnd = input.split('&&');
@@ -20,19 +26,19 @@ function prepareTable(input) {
 }
 
 function textPrimary(txt) {
-  return document.write(`<p class="primary-text">${txt}</p>`);
+  return write(`<p class="primary-text">${txt}</p>`);
 };
 
 function textSecondary(txt) {
-  return document.write(`<p class="secondary-text">${txt}</p>`);
+  return write(`<p class="secondary-text">${txt}</p>`);
 };
 
 function textPrimaryIndent(txt) {
-  return document.write(`<p class="primary-text indented">${txt}</p>`);
+  return write(`<p class="primary-text indented">${txt}</p>`);
 };
 
 function textSecondaryIndent(txt) {
-  return document.write(`<p class="secondary-text indented">${txt}</p>`);
+  return write(`<p class="secondary-text indented">${txt}</p>`);
 };
 
 function newLinePrimary() {
@@ -61,18 +67,20 @@ function alternateBold(delimiter, ...strings) {
 // Code related to the display of the different sections.
 
 function sectionGeneric(content) {
-  document.write(`</section><section>${content}`);
+  write(`</section><section>${content}`);
 };
 
 function sectionNewColumn(content) {
-  currentColumn += 1
+  if (pageIsEmpty) { // nothing to break away from.
+    return sectionGeneric(content);
+  }
+  currentColumn += 1;
   if (currentColumn == 1) {
-    document.write(`</div><div class="column">`);
-  } else if (currentColumn == 2) {
-    document.write(`</div></div></div><div class="page"><div class="columns"><div class="column">`);
+    write(`</section></div><div class="column"><section>${content}`);
+  } else {
+    write(`</section></div></div></div><div class="page"><div class="columns"><div class="column"><section>${content}`);
     currentColumn = 0;
   };
-  document.write(`</section><section>${content}`);
 };
 
 function sectionHead(txt) {
@@ -116,7 +124,7 @@ function specialAbility(name, content) {
 // Related to Spells and SLAs
 
 function spellGeneric(content) {
-  document.write(`<p class="spell-style">${content}<p>`)
+  write(`<p class="spell-style">${content}</p>`)
 }
 
 function spellDaily(lvl, freq, list) {
@@ -133,68 +141,56 @@ function spellLikeAbility(freq, list) {
 
 // Code related to the display of the various tables.
 
+// The cells of a row: name, total, =, and all bonuses.
+function savesCells(row) {
+  const [name, total, ...bonuses] = row;
+  return `<td>${name}</td><td>${total ?? ''}</td><td>${name && '='}</td><td>${bonuses.join('</td><td>&nbsp;')}</td>`;
+}
+
 function hpSavesTable(hp1, hp2, hp3, tableIn) {
   const tableArray = prepareTable(tableIn);
-  var tableContent = `<table class="table-hp-save">
-  <tr><td>${tableArray[0].slice(0,2).join('</td><td>')}</td><td>=</td><td>${tableArray[0].slice(2).join('</td><td>&nbsp')}</td><td>hp&nbsp</td><td>${hp1}</td></tr></tr>
-  <tr><td>${tableArray[1].slice(0,2).join('</td><td>')}</td><td>=</td><td>${tableArray[1].slice(2).join('</td><td>&nbsp')}</td><td></td><td>${hp2}</td></tr>
-  <tr><td>${tableArray[2].slice(0,2).join('</td><td>')}</td><td>=</td><td>${tableArray[2].slice(2).join('</td><td>&nbsp')}</td><td></td><td>${hp3}</td></tr>
-  `;
-
-  if (tableArray.length > 3) {
-    tableContent = tableContent + `<tr><td>${(tableArray.splice(3).map(x => ([...x.splice(0,2), '=', ...x]).join('</td><td>&nbsp'))).join('</td><td></td><td></td></tr><tr><td>')}</td><td></td><td></td></tr>`
+  const hp = [['hp&nbsp;', hp1], ['', hp2], ['', hp3]];
+  while (tableArray.length < hp.length) { // the hp needs three rows.
+    tableArray.push(tableArray[0].map(() => ''));
   }
-
-  tableContent = tableContent + `</table>`;
-  
-  return document.write(`<p>${tableContent}</p>`);
+  const rows = tableArray.map((row, k) => {
+    const [label, value] = hp[k] ?? ['', ''];
+    return `<tr>${savesCells(row)}<td>${label}</td><td>${value}</td></tr>`;
+  });
+  return write(`<div><table class="table-hp-save">${rows.join('')}</table></div>`);
 };
 
 function savesTable(tableIn) {
-  const tableArray = prepareTable(tableIn);
-  var tableContent = `<table class="table-save">
-  <tr><td>${tableArray[0].slice(0,2).join('</td><td>')}</td><td>=</td><td>${tableArray[0].slice(2).join('</td><td>&nbsp')}</td></tr>
-  <tr><td>${tableArray[1].slice(0,2).join('</td><td>')}</td><td>=</td><td>${tableArray[1].slice(2).join('</td><td>&nbsp')}</td></tr>
-  <tr><td>${tableArray[2].slice(0,2).join('</td><td>')}</td><td>=</td><td>${tableArray[2].slice(2).join('</td><td>&nbsp')}</td></tr>
-  `;
-
-  if (tableArray.length > 3) {
-    tableContent = tableContent + `<tr><td>${(tableArray.splice(3).map(x => ([...x.splice(0,2), '=', ...x]).join('</td><td>&nbsp'))).join('</td></tr><tr><td>')}</td></tr>`
-  }
-
-  tableContent = tableContent + `</table>`;
-  return document.write(`<p>${tableContent}</p>`);
+  const rows = prepareTable(tableIn).map(row => `<tr>${savesCells(row)}</tr>`);
+  return write(`<div><table class="table-save">${rows.join('')}</table></div>`);
 };
 
 function attackTable(type, txt, tableIn) {
   const tableArray = prepareTable(tableIn);
   const tableContent = `
-  <span class="bold">${type}</span> ${txt} </br>
+  <span class="bold">${type}</span> ${txt} <br>
   <table class="table-attack"><tr><td>
   ${(tableArray.map(x => x.join('</td><td>'))).join("</td></tr><tr><td>")}
   </td></tr></table>`;
-  return document.write(`<p>${tableContent}</p>`);
+  return write(`<div>${tableContent}</div>`);
 };
 
 function abilityScoreTable(tableIn) {
-  const tableArray = prepareTable(tableIn);
-  const tableContent = `<table class="table-ability">
-  <tr><td><span class="bold">Str</span></td><td>(${tableArray[0][1]})</td><td>${tableArray[0][2]}</td><td>=</td><td>${tableArray[0].splice(3).join('</td><td>&nbsp')}</td></tr>
-  <tr><td><span class="bold">Dex</span></td><td>(${tableArray[1][1]})</td><td>${tableArray[1][2]}</td><td>=</td><td>${tableArray[1].splice(3).join('</td><td>&nbsp')}</td></tr>
-  <tr><td><span class="bold">Con</span></td><td>(${tableArray[2][1]})</td><td>${tableArray[2][2]}</td><td>=</td><td>${tableArray[2].splice(3).join('</td><td>&nbsp')}</td></tr>
-  <tr><td><span class="bold">Int</span></td><td>(${tableArray[3][1]})</td><td>${tableArray[3][2]}</td><td>=</td><td>${tableArray[3].splice(3).join('</td><td>&nbsp')}</td></tr>
-  <tr><td><span class="bold">Wis</span></td><td>(${tableArray[4][1]})</td><td>${tableArray[4][2]}</td><td>=</td><td>${tableArray[4].splice(3).join('</td><td>&nbsp')}</td></tr>
-  <tr><td><span class="bold">Cha</span></td><td>(${tableArray[5][1]})</td><td>${tableArray[5][2]}</td><td>=</td><td>${tableArray[5].splice(3).join('</td><td>&nbsp')}</td></tr>
-  </table>`;
-  return document.write(`<p>${tableContent}</p>`);
+  const rows = prepareTable(tableIn).map(([name, modifier, score, ...rest]) =>
+    `<tr><td><span class="bold">${name}</span></td><td>(${modifier ?? ''})</td><td>${score ?? ''}</td><td>=</td><td>${rest.join('</td><td>&nbsp;')}</td></tr>`);
+  return write(`<div><table class="table-ability">${rows.join('')}</table></div>`);
+};
+
+function featLine(level, name, content) {
+  return write(`<p class="secondary-text feat-line"><span class="fixed-width">${level}</span><span class="bold">${name}</span> ${content}</p>`);
 };
 
 function featsTable(tableIn) {
   const tableArray = prepareTable(tableIn);
   const tableContent = `<table class="table-feats"><tr><td>
-  ${(tableArray.map(x => x[0] + '</td><td><span class="bold">' + x[1] + '</span> ' + x[2])).join('</td></tr><tr><td>')}
+  ${(tableArray.map(x => x[0] + '</td><td><span class="bold">' + (x[1] ?? '') + '</span> ' + (x[2] ?? ''))).join('</td></tr><tr><td>')}
   </td></tr></table>`;
-  return document.write(`<p>${tableContent}</p>`);
+  return write(`<div>${tableContent}</div>`);
 };
 
 function skillTable(tableIn) {
@@ -202,9 +198,9 @@ function skillTable(tableIn) {
   const tableContent = `<table class="table-skill"><tr>
   <td></td><td>Skill</td><td></td><td>=</td><td>rnk</td><td>cs</td><td>abl</td><td>misc</td>
   </tr><tr><td>
-  ${(tableArray.map(x => x.splice(0,3).join('<d><td>') + '</td><td>=</td><td>' + x.join('</td><td>') )).join('</td></tr><tr><td>')}
+  ${(tableArray.map(x => x.splice(0,3).join('</td><td>') + '</td><td>=</td><td>' + x.join('</td><td>') )).join('</td></tr><tr><td>')}
   </td></tr></table>`;
-  return document.write(`<p>${tableContent}</p>`);
+  return write(`<div>${tableContent}</div>`);
 };
 
 function inventoryTable(label, tableIn) {
@@ -214,5 +210,5 @@ function inventoryTable(label, tableIn) {
   <tr><td><span class="bold">${label}</span></td><td><span class="italics">cost</span></td><td><span class="italics">weight</span></td></tr><tr><td>
   ${(tableArray.map(x => x.join('</td><td>'))).join('</td></tr><tr><td>')}
   </td></tr></table>`;  
-  return document.write(`<p>${tableContent}</p>`);
+  return write(`<div>${tableContent}</div>`);
 };

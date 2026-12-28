@@ -240,6 +240,18 @@ p {
   width: var(--indent-size);
 }
 
+/* Feats on a single line */
+
+.feat-line {
+  padding-left: var(--indent-size);
+  text-indent: calc(-1*var(--indent-size));
+}
+
+.feat-line .fixed-width {
+  display: inline-block;
+  text-indent: 0;
+}
+
 /* Skill Table */
 
 .table-skill td, th{
