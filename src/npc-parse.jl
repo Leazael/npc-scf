@@ -1,5 +1,5 @@
 function parse_content(d::NpcLine, mp::Mapping, pSettings::ParseSettings)
-    result = match_split(mp.pattern, d.content; fromstart = true)
+    result = match_split(mp, d.content)
     if isnothing(result) || istable(mp) != hastable(d) # There is no match.
         return nothing 
     end
@@ -17,14 +17,12 @@ function parse_content(d::NpcLine, mp::Mapping, pSettings::ParseSettings)
     return result
 end
 
+escape(s::AbstractString, pSettings::ParseSettings) =
+    isnothing(pSettings.escape) ? s : replace(s, (p[1] => p[2] for p in pSettings.escape)...)
+
 function parse_table(r::AbstractString, mp::Mapping, pSettings::ParseSettings)
-    result = match_split(mp.table.delimiters, r; repeat = mp.table.repeat, discardmatch = true)
-
-    if isnothing(result)
-        throw(DomainError((r, mp), "Given row does not match the pattern of delimiters."))
-    end
-
-    return join( match_strip(result, mp.stripChars), pSettings.tableColDelim) # delimiters are not passed on.
+    columns = match_strip(split_row(mp.table, r), mp.stripChars)
+    return join(escape.(columns, Ref(pSettings)), pSettings.tableColDelim) # delimiters are not passed on.
 end
 parse_table(d::NpcLine, mp::Mapping, pSettings::ParseSettings) = join(map(r -> parse_table(r, mp, pSettings), d.table), pSettings.tableRowDelim)
 
@@ -39,7 +37,7 @@ function parse_cmd(d::NpcLine, mappings::Vector{Mapping}, pSettings::ParseSettin
     for mp in mappings
         content = parse_content(d, mp, pSettings)
         if !isnothing(content)
-            cmd = replace_cmd(mp.cmd, pSettings.var, content)
+            cmd = replace_cmd(mp.cmd, pSettings.var, escape.(content, Ref(pSettings)))
             cmd = replace(cmd, pSettings.descriptionVar => mp.description)
             if istable(mp)
                 tabContent = parse_table(d, mp, pSettings)
@@ -48,6 +46,10 @@ function parse_cmd(d::NpcLine, mappings::Vector{Mapping}, pSettings::ParseSettin
             return cmd
         end
     end
+
+    # Only a line with a table can fail to match. Keep its text, rather than losing it.
+    @warn "No table mapping matches this line, so its rows are parsed as separate lines." line = d.content
+    return join([parse_cmd(NpcLine(s), mappings, pSettings) for s in [d.content; d.table]], "\n")
 end
 parse_cmd(d::NpcLine, config::NpcConfig) = parse_cmd(d, config.mappings, config.parseSettings)
 
