@@ -20,7 +20,9 @@ end
 
 find_row(inSettings::InputSettings, ll::NpcLine) = match_first(inSettings.row, ll.content, true)
 
-comment(str::Match, inSettings::InputSettings) = split(str, rex(inSettings.comment); limit = 2) |> first |> strip # only keep characters to the left of any comment
+# The "//" in a url does not start a comment.
+rex_comment(m::Match) = Regex("(?<!http:)(?<!https:)" * rex_str(m), "i")
+comment(str::Match, inSettings::InputSettings) = split(str, rex_comment(inSettings.comment); limit = 2) |> first |> strip # only keep characters to the left of any comment
 
 function read_npc(fileLoc::AbstractString, inSettings::InputSettings)
     data = NpcLine[] # read the data line by line, with commenting and pruning.

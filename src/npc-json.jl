@@ -2,10 +2,17 @@
 
 const Match = Union{String,Vector{String}}
 const Pattern = Vector{Match}
-rex_str(m::Vector{String}) = "(\\Q" * join( escape_string.(m), "\\E|\\Q") * "\\E)"
+# A string ending in a letter must be a complete word: "!N" does not match "!NE", nor "!Name" "!Nameless".
+rex_quote(m::String) = "\\Q" * escape_string(m) * "\\E" * (isletter(last(m)) ? "(?!\\p{L})" : "")
+rex_str(m::Vector{String}) = "(" * join(rex_quote.(m), "|") * ")"
 rex_str(m::String) = rex_str([m])
 rex(m::Match) = Regex(rex_str(m), "i")
-rex(mm::Pattern) = isempty(mm) ? Regex("()()(.*)") :  Regex("(.*?)" * join(rex_str.(mm), "(.*?)") * "(.*)", "i")
+# between[k] is a regex that limits the text allowed between the kth and (k+1)th element of the pattern.
+function rex(mm::Pattern, between::Vector{String} = String[])
+    isempty(mm) && return Regex("()()(.*)")
+    gap(k) = k == length(mm) ? "(.*)" : "(" * get(between, k, ".*?") * ")"
+    return Regex("(.*?)" * join(rex_str(mm[k]) * gap(k) for k in eachindex(mm)), "i")
+end
 match_strip(s::AbstractString, m::Match) = strip(s, collect(join(m) * " "))
 match_strip(ss::Vector{<:AbstractString}, m::Match) = map(s -> match_strip(s, m), ss)
 
@@ -28,6 +35,7 @@ struct ParseSettings
     descriptionVar::String
     tableColDelim::String
     tableRowDelim::String
+    escape::Union{Nothing, Vector{Vector{String}}} # [from, to] pairs, applied to all text from the .npc file.
 end
 
 struct TableSettings
@@ -42,14 +50,16 @@ struct Mapping
     cmd::String
     stripChars::Match
     table::Union{TableSettings, Nothing}
-    function Mapping(description, pattern, cmd, stripChars, table)
+    between::Vector{String}
+    function Mapping(description, pattern, cmd, stripChars, table, between)
         # println(description)
         return new(
             description,
             vcat(Match[], pattern),
             cmd,
             isnothing(stripChars) ? String[] : stripChars,
-            table)
+            table,
+            isnothing(between) ? String[] : between)
     end
 end
 istable(mp::Mapping) = !isnothing(mp.table)

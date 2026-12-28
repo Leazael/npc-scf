@@ -5,7 +5,7 @@ function match_first(mt::Match, s::AbstractString, remove::Bool)
         return nothing 
     end
     m = match(rx, s)[1]
-    return strip(remove ? s[length(m)+1:end] : s)
+    return strip(remove ? chop(s; head = length(m), tail = 0) : s)
 end
 
 function match_last(mt::Match, s::AbstractString, remove::Bool)
@@ -14,37 +14,33 @@ function match_last(mt::Match, s::AbstractString, remove::Bool)
         return nothing 
     end
     m = match(r".*" * rx, s)[1]
-    return strip(remove ? s[1:end-length(m)] : s)
+    return strip(remove ? chop(s; tail = length(m)) : s)
 end
 
-function match_split(mm::Pattern, s::AbstractString; fromstart::Bool = false, repeat::Bool = false, discardmatch = false) 
-    if repeat #if the match is repeated, and of length 1 then a workaround is needed
-        m = length(mm) == 1 ? match(r"(.*)", s) : match(rex(mm[1:end-1]), s)
-    else 
-        m = match(rex(mm), s)
+function match_split(mp::Mapping, s::AbstractString)
+    m = match(rex(mp.pattern, mp.between), s)
+    if isnothing(m) || !isempty(strip(m[1])) # the line must start with the first match.
+        return nothing
     end
+    return strip.(string.(collect(m)[2:end]))
+end
 
-    if isnothing(m)
-        return nothing 
-    end
-
-    ss = strip.(string.(m |> collect))
-
-    if discardmatch # discard entries containing the keywords/matches
-        deleteat!(ss, 2:2:length(ss))
-    end
-
-    if fromstart # check if the string started with a match by checking if ss[1] is emtpy.
-        if isempty(ss[1])
-            deleteat!(ss, 1)
-        else
-            return nothing 
+# Split a table row into columns. A missing delimiter yields an empty column, so that later columns stay aligned.
+function split_row(ts::TableSettings, s::AbstractString)
+    columns, missed, rest = String[], 0, s
+    for d in (ts.repeat ? ts.delimiters[1:end-1] : ts.delimiters)
+        parts = split(rest, rex(d); limit = 2)
+        if length(parts) == 1
+            missed += 1
+            continue
         end
+        push!(columns, parts[1])
+        append!(columns, fill("", missed))
+        missed, rest = 0, parts[2]
     end
-    
-    if repeat #if true, split using the last match.
-        append!(ss, split(pop!(ss), rex(mm[end])))
-    end
-    
-    return ss
+
+    tail = ts.repeat ? split(rest, rex(ts.delimiters[end])) : [rest]
+    append!(columns, [tail[1]; fill("", missed); tail[2:end]])
+    missed > 0 && @warn "Table row does not contain all expected delimiters." row = s
+    return columns
 end

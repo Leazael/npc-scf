@@ -68,11 +68,11 @@ The command can contain the following expressions:
 
 ## Comments 
 
-Comments can be added to the .npc file by adding a "//". All text on the line following (and including) the "//" is removed before further parsing.
+Comments can be added to the .npc file by adding a "//". All text on the line following (and including) the "//" is removed before further parsing. The "//" in "http://" and "https://" is not a comment.
 
 ## Concatenation 
 
-During parsing, lines ending with a ",", "-" or "..." are considered to be unfinished.
+During parsing, lines ending with a ",", ";", "-", "--" or "..." are considered to be unfinished.
 In these cases, the subsequent line is added to the current line. This is done until no concatenators are left.
 
 ## Tables 
@@ -97,6 +97,8 @@ This string will be substituted for "tab#" in the command string specified. It i
 - All lines are treated as a single block to be parsed. (With the exception of lines following concatenators, or preceded by the "row" characters. See below for more details.)
 - All whitespace before and after the line is stripped.
 - Pattern matching is done case-insensitively.
+- A string in a pattern that ends in a letter only matches a complete word, e.g., "!N" does not match "!NE".
+- When a line with a table matches no table mapping, a warning is given and its rows are parsed as separate lines.
 - All text between matches in a pattern are passed along for further mapping, along with any Keywords that may occur in the pattern.
 - Not all instances of "var#n" need to be used in the command string.
 
@@ -161,6 +163,12 @@ This is replaced with the description of the mapping for which the pattern match
 
 Generally useful for automatic commenting and debugging.
 
+### "escape" (optional)
+
+A list of [from, to] pairs, applied to all text from the .npc file before it is substituted into a command.
+This protects characters with a special meaning in the output, such as "<" in html or "&" in LaTeX.
+Where several pairs apply, the first in the list is used.
+
 ### "tableColDelim" (default "||") and "tableRowDelim" (default "&&")
 
 When parsing a table, the content of the columns is concantated with the tableColDelim. 
@@ -198,6 +206,11 @@ The substrings, as well as any part of the pattern containing a Keyword, is pass
 A string in which the various variables get substituted for the strings that result from parsing. (See "var#" above.)
 
 External js/latex/etc libraries will be responsible for the correct interpretation of the resulting command.
+
+### "between" (optional)
+
+A list of regular expressions. The kth expression restricts the text allowed between the kth and (k+1)th string of the pattern.
+E.g., "\\s*" allows only whitespace. When absent, any text is allowed.
 
 ### stripChars
 
