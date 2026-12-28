@@ -71,7 +71,7 @@ specialAbility(`Ennui [sp]`, `(3/day) does a thing, involving stuff.`); //Abilit
 specialAbility(`Excruciate [su]`, `very much pain, and all of the lorum ipsum dolor, dulce et decorum est pro patria mori.`); //Ability: Constant or at-will Special Abilities
 specialAbility(`Aparture`, `Great for Science?`); //Ability: Generic Special Abilities
 sectionBreak(`Break Yet Again`); //Header: Break
-textPrimary(`Note how !name and ||= breaks properly start new columns of pages.`); //Primary text (default!)
+textPrimary(`Note how !name and &#124;&#124;= breaks properly start new columns of pages.`); //Primary text (default!)
 textPrimary(`We could put more stuff here.`); //Primary text (default!)
 sectionName(`Another NPC???`); //Keyword: name
 textPrimary(`Even more? What in the Ipsum?`); //Primary text (default!)
